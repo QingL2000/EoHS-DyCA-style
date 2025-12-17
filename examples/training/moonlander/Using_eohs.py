@@ -14,7 +14,15 @@ def main():
                    timeout=120)
 
     # Training
-    seeds = [i for i in range(20)]
+    # seeds = [i for i in range(20)]
+
+    seeds = [6, 9, 17, 29, 57,  # 全分布
+             44, 18, 69, 26, 68,
+             65, 23, 51, 93, 16,
+             87, 92, 90, 22, 73,
+             60, 10, 19, 97, 11,
+             14, 99, 98, 8, 28,
+             43, 56, 89, 15, 74]
     instance_set = {}
     for id, seed in enumerate(seeds):
         instance_set[id] = seed
@@ -22,9 +30,9 @@ def main():
     # algo_seed_path = ''
 
     # Using
-    using_algo_designed_path = "20251123_175648_Problem_EoH"
-    Using_seeds = [i for i in range(20, 60)]
-    # Using_seeds = seeds
+    using_algo_designed_path = "20251126_130039_Problem_EoH"
+    # Using_seeds = [i for i in range(100, 150)]
+    Using_seeds = seeds
     ins_to_be_solve_set = {}
     for id, seed in enumerate(Using_seeds):
         ins_to_be_solve_set[id] = seed
@@ -35,10 +43,10 @@ def main():
                                 ins_to_be_solve_set=ins_to_be_solve_set, feature_pipeline=None)
 
     method = EoHS(llm=llm,
-                  profiler=EoHSProfiler(log_dir='logs/eohs', log_style='complex', run_mode=run_mode,
+                  profiler=EoHSProfiler(log_dir='logs/eohs', log_style='simple', run_mode=run_mode,
                                                using_algo_designed_path=using_algo_designed_path),
                   evaluation=task,
-                  max_sample_nums=50,
+                  max_sample_nums=2000,
                   max_generations=None,
                   pop_size=10,
                   num_samplers=8,

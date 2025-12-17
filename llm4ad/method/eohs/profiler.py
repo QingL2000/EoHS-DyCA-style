@@ -65,13 +65,13 @@ class EoHSProfiler(ProfilerBase):
                 os.makedirs(self._using_dir, exist_ok=True)
 
     def register_population(self, pop: Population):
-        print("============")
+        # print("============")
         # print(self.__class__._num_samples)
-        print(pop.generation)
+        # print(pop.generation)
 
         try:
             self._pop_lock.acquire()
-            if (self.__class__._num_samples == 0 or
+            if (self._num_samples == 0 or
                     pop.generation == self._cur_gen):
                 return
             funcs = pop.population  # type: List[Function]
@@ -80,8 +80,15 @@ class EoHSProfiler(ProfilerBase):
                 f_json = {
                     'algorithm': f.algorithm,
                     'function': str(f),
-                    'score': f.score
                 }
+                if hasattr(f, "ave_score"):
+                    f_json['ave_score'] = f.ave_score
+
+                if hasattr(f, "operator"):
+                    f_json['operator'] = f.operator
+
+                f_json['score'] = f.score
+
                 funcs_json.append(f_json)
             path = os.path.join(self._ckpt_dir, f'pop_{pop.generation}.json')
             with open(path, 'w') as json_file:
@@ -111,14 +118,23 @@ class EoHSProfiler(ProfilerBase):
         if not self._log_dir:
             return
 
-        sample_order = getattr(self.__class__, '_num_samples', 0)
+        sample_order = self._num_samples
         content = {
             'sample_order': sample_order,
             'algorithm': function.algorithm,  # Added when recording
             'function': str(function),
-            'score': function.score,
-            'all_ins_performance': function.all_ins_performance
+            # 'score': function.score,
+            # 'all_ins_performance': function.all_ins_performance
         }
+
+        if hasattr(function, "ave_score"):
+            content['ave_score'] = function.ave_score
+
+        if hasattr(function, "operator"):
+            content['operator'] = function.operator
+
+        content['score'] = function.score
+        content['all_ins_performance'] = function.all_ins_performance
 
         if record_type == 'history':
             lower_bound = ((sample_order - 1) // record_sep) * record_sep

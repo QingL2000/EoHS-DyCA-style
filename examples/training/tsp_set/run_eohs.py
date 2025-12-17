@@ -14,9 +14,36 @@ def main():
     task = TSPSEvaluation(
         timeout_seconds=120,
         run_mode=run_mode,
-        training_dataset_path_list=['./dataset_tsp_3_0.03_32_training.pkl', './dataset_tsp_3_0.07_32_training.pkl',
-                                    './dataset_tsp_10_0.03_32_training.pkl', './dataset_tsp_10_0.07_32_training.pkl'],
-        testing_dataset='./dataset_tsp_10_0.07_32_training.pkl',
+        training_dataset_path_list=['./tsp_clustered_size10-30_num20_train.pkl',
+                                    './tsp_clustered_size40-60_num20_train.pkl',
+                                    './tsp_clustered_size120-150_num20_train.pkl',
+                                    './tsp_clustered_size180-200_num20_train.pkl',
+
+                                    './tsp_explosion_size10-30_num20_train.pkl',
+                                    './tsp_explosion_size40-60_num20_train.pkl',
+                                    './tsp_explosion_size120-150_num20_train.pkl',
+                                    './tsp_explosion_size180-200_num20_train.pkl',
+
+                                    './tsp_uniform_size10-30_num20_train.pkl',
+                                    './tsp_uniform_size40-60_num20_train.pkl',
+                                    './tsp_uniform_size120-150_num20_train.pkl',
+                                    './tsp_uniform_size180-200_num20_train.pkl'
+                                    ],
+        testing_dataset=['./tsp_clustered_size10-30_num10_test.pkl',
+                         './tsp_clustered_size40-60_num10_test.pkl',
+                         './tsp_clustered_size120-150_num10_test.pkl',
+                         './tsp_clustered_size180-200_num10_test.pkl',
+
+                         './tsp_explosion_size10-30_num10_test.pkl',
+                         './tsp_explosion_size40-60_num10_test.pkl',
+                         './tsp_explosion_size120-150_num10_test.pkl',
+                         './tsp_explosion_size180-200_num10_test.pkl',
+
+                         './tsp_uniform_size10-30_num10_test.pkl',
+                         './tsp_uniform_size40-60_num10_test.pkl',
+                         './tsp_uniform_size120-150_num10_test.pkl',
+                         './tsp_uniform_size180-200_num10_test.pkl',
+                         ],
         whocall='eohs')
 
     llm = HttpsApi(host='api.bltcy.ai',  # your host endpoint, e.g., api.openai.com/v1/completions, api.deepseek.com
@@ -25,15 +52,16 @@ def main():
                    timeout=120)
 
     method = EoHS(llm=llm,
-                  profiler=EoHSProfiler(log_dir='logs/eohs', log_style='complex', run_mode=run_mode,
+                  profiler=EoHSProfiler(log_dir='logs/eohs', log_style='simple', run_mode=run_mode,
                                         using_algo_designed_path=using_algo_designed_path),
                   evaluation=task,
-                  max_sample_nums=50,
+                  max_sample_nums=2000,
                   max_generations=None,
                   pop_size=10,
-                  num_samplers=4,
-                  num_evaluators=4,
-                  debug_mode=False)
+                  num_samplers=8,
+                  num_evaluators=8,
+                  debug_mode=False
+                  )
 
     method.run(mode=run_mode)
 

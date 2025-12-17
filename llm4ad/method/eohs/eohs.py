@@ -63,6 +63,7 @@ class EoHS:
                  use_complementary_management: bool = True,
                  num_samplers: int = 1,
                  num_evaluators: int = 1,
+                 local_algo_base="",
                  *,
                  resume_mode: bool = False,
                  debug_mode: bool = False,
@@ -111,6 +112,7 @@ class EoHS:
         self._debug_mode = debug_mode
         llm.debug_mode = debug_mode
         self._multi_thread_or_process_eval = multi_thread_or_process_eval
+        self.local_algo_base = local_algo_base
 
         # function to be evolved
         self._function_to_evolve: Function = TextFunctionProgramConverter.text_to_function(self._template_program_str)
@@ -177,7 +179,7 @@ class EoHS:
                 print(f'Warning: population size {self._pop_size} '
                       f'is not suitable, please reset it to 5.')
 
-    def _sample_evaluate_register(self, prompt):
+    def _sample_evaluate_register(self, prompt, operator):
         """Perform following steps:
         1. Sample an algorithm using the given prompt.
         2. Evaluate it by submitting to the process/thread pool, and get the results.
@@ -214,6 +216,7 @@ class EoHS:
             func.all_ins_performance = _all_ins_performance
             func.ave_score = np.average(_list_score)
 
+        func.operator = operator
         func.evaluate_time = eval_time
         func.algorithm = thought
         func.sample_time = sample_time
@@ -257,7 +260,7 @@ class EoHS:
                     prompt = EoHSPrompt.get_prompt_e1(self._task_description_str, indivs, self._function_to_evolve)
                     if self._debug_mode:
                         print(f'E1 Prompt: {prompt}')
-                    self._sample_evaluate_register(prompt)
+                    self._sample_evaluate_register(prompt, operator='c_operator')
                     if not self._continue_loop():
                         break
                 # else:
@@ -274,7 +277,7 @@ class EoHS:
                     prompt = EoHSPrompt.get_prompt_m1(self._task_description_str, indiv, self._function_to_evolve)
                     if self._debug_mode:
                         print(f'M1 Prompt: {prompt}')
-                    self._sample_evaluate_register(prompt)
+                    self._sample_evaluate_register(prompt, operator='m1_operator')
                     if not self._continue_loop():
                         break
 
@@ -306,7 +309,7 @@ class EoHS:
                 prompt = EoHSPrompt.get_prompt_i1(self._task_description_str, self._function_to_evolve)
                 if self._debug_mode:
                     print(f'I1 Prompt: {prompt}')
-                self._sample_evaluate_register(prompt)
+                self._sample_evaluate_register(prompt, operator='init')
                 if self._tot_sample_nums >= self._initial_sample_nums_max:
                     # print(f'Warning: Initialization not accomplished in {self._initial_sample_nums_max} samples !!!')
                     print(f'Note: During initialization, EoH gets {len(self._population) + len(self._population._next_gen_pop)} algorithms '
@@ -338,7 +341,7 @@ class EoHS:
         elif mode == 'Using':
             self.using_flow()
 
-    def using_flow(self):
+    def using_flow(self, worst_case_percent=10):
         print(f"🔍 Loading model from {self._profiler._log_dir}...")
         designed_results_path = os.path.join(self._profiler._log_dir, 'population')
         # 1. Define the pattern to match 'pop_X.json' and capture 'X'
@@ -381,6 +384,7 @@ class EoHS:
         with open(full_path_to_file, 'r') as f:
             trained_data = json.load(f)
 
+        using_time_start = time.time()
         print("💪 [Brute Force Mode] Evaluating all unique algorithms on each instance...")
 
         print(f"   -> Found {len(trained_data)} unique algorithms to test.")
@@ -446,6 +450,61 @@ class EoHS:
 
         final_results['each_result'] = all_scores
 
+        # ===================================================================
+        # [插入的新逻辑] 统计 Worst-Case (Bottom K%)
+        # ===================================================================
+
+        # 1. 提取 (Instance ID, Score) 对，仅针对已解决的实例
+        id_score_pairs = []
+        for k, v in final_results.items():
+            # 过滤掉非实例的 key (比如 'origin_statistics')，且必须有分数
+            if isinstance(k, int) and isinstance(v, dict) and v.get('score') is not None:
+                id_score_pairs.append((k, v['score']))
+
+        # 2. 排序：从小到大 (分数越低越差)
+        id_score_pairs.sort(key=lambda x: x[1])
+
+        # 3. 计算需要截取的数量
+        total_valid_count = len(id_score_pairs)
+        # 计算数量，比如 100个实例 * 0.1 = 10个
+        cutoff_count = int(total_valid_count * (worst_case_percent / 100.0))
+
+        # [可选优化] 如果按比例算出来是0，但确实有数据（例如一共5个实例，10%是0.5），
+        # 我们可以强制至少记录最差的那 1 个，方便排查。如果不需要强制，可以去掉这行 if。
+        if cutoff_count == 0 and total_valid_count > 0:
+            cutoff_count = 1
+
+        # 4. 截取 Bottom K%
+        worst_cases = id_score_pairs[:cutoff_count]
+
+        # 5. 提取 ID 和 计算均值
+        worst_instance_ids = [pair[0] for pair in worst_cases]
+        worst_scores_values = [pair[1] for pair in worst_cases]
+
+        worst_avg_score = sum(worst_scores_values) / len(worst_scores_values) if worst_scores_values else None
+
+        print(f"\n📉 [Worst-Case Stats] Bottom {worst_case_percent}% (Count: {len(worst_cases)}):")
+        print(f"   -> Average Score: {worst_avg_score}")
+        print(f"   -> Instance IDs: {worst_instance_ids}")
+
+        # 6. 保存到 final_results
+        final_results['worst_case_stats'] = {
+            'percent_threshold': worst_case_percent,
+            'count': len(worst_cases),
+            'average_score': worst_avg_score,
+            'instance_ids': worst_instance_ids,
+            'scores': worst_scores_values  # 如果你想记录具体的分数列表
+        }
+
+        # ===================================================================
+        # [插入结束]
+        # ===================================================================
+
+
+        using_time_end = time.time()
+        final_results['running_time'] = using_time_end - using_time_start
+        print(f"Running time: {final_results['running_time']} seconds e.g. {final_results['running_time'] / 60} mins")
+
         # 调用 Profiler 保存最终结果
         if self._profiler:
             self._profiler.using_final(final_results=final_results)
@@ -454,13 +513,68 @@ class EoHS:
         print(
             f'There are {len(ins_to_be_solve_set)} instances to solve. \nSuccessfully solved {len(valid_scores)} instances, with an average score of {final_results["average_score_of_all_instances"]}.')
 
+    def init_from_local_algo_base(self):
+        if os.path.exists(self.local_algo_base):
+            # 打开并读取JSON文件
+            with open(self.local_algo_base, 'r', encoding='utf-8') as file:
+                seeds = json.load(file)
+        else:
+            print(
+                f"\033[91mWarning: File {self.local_algo_base} does not exist, directly starting LLM-based algorithm initialization\033[0m")
+            return
+
+
+        for seed_individual in seeds:
+            seed_str = seed_individual['function']
+            program = TextFunctionProgramConverter.function_to_program(seed_str, self._template_program)
+            program_str = str(program)
+            func = TextFunctionProgramConverter.text_to_function(program_str)
+
+            score, eval_time = self._evaluation_executor.submit(
+                self._evaluator.evaluate_program_record_time,
+                program
+            ).result()
+
+            if score is None:
+                func.score = None
+                func.all_ins_performance = None
+                func.ave_score = None
+            else:
+                _list_score, _all_ins_performance = score
+                func.score = _list_score
+                func.all_ins_performance = _all_ins_performance
+                func.ave_score = np.average(_list_score)
+
+            func.operator = 'init'
+            func.evaluate_time = eval_time
+            func.algorithm = seed_individual['algorithm']
+            func.sample_time = None
+
+            if self._profiler is not None:
+                # print("============")
+                # print(func)
+                self._profiler.register_function(func)
+                if isinstance(self._profiler, EoHSProfiler):
+                    # print("============")
+                    # print("EoHSProfiler")
+                    self._profiler.register_population(self._population)
+                    # self._profiler.register_cluster(self._population._clusters)
+                self._tot_sample_nums += 1
+
+            # register to the population
+            print(
+                f"total samples: {self._tot_sample_nums}, threshold: {self._stage1_ratio * self._max_sample_nums}, generation: {self._population._generation}")
+
+            if self._use_complementary_management:
+                self._population.register_function_set(func)
+            else:
+                self._population.register_function(func)
+
     def training_flow(self):
-        if not self._resume_mode:
-            # do initialization
-            self._multi_threaded_sampling(self._iteratively_init_population)
-            print('记录点1')
-            self._population.survival()
-            print('记录点2')
+        # if not self._resume_mode:
+        #     # do initialization
+        #     self._multi_threaded_sampling(self._iteratively_init_population)
+        #     self._population.survival()
             # terminate searching if
             # if len(self._population) < self._selection_num:
             #     print(f'The search is terminated since EoH unable to obtain {self._selection_num} feasible algorithms during initialization. '
@@ -468,10 +582,26 @@ class EoHS:
             #           f'Please also check your evaluation implementation and LLM implementation.')
             #     return
 
+        if not self._resume_mode:
+            if self.local_algo_base != "":
+                print("🌱 Initializing population from database...")
+                self.init_from_local_algo_base()
+
+            if self._population.generation == 0:
+                print("🌱 Initializing population by LLM...")
+                # self._multi_threaded_sampling(self._iteratively_init_population, init_mode=True)
+                self._multi_threaded_sampling(self._iteratively_init_population)
+
+            self._population.survival()
+
+        print()
+        print('+++++++++++++++')
+        print("🧬 Starting evolutionary training pipeline...")
+        print('+++++++++++++++')
+        print()
+
         # evolutionary search
-        print('记录点3')
         self._multi_threaded_sampling(self._iteratively_use_eoh_operator)
-        print('记录点final')
 
         # finish
         if self._profiler is not None:

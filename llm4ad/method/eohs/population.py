@@ -204,7 +204,6 @@ class Population:
             # update: perform survival if reach the pop size
             print(f"next pop size = {len(self._next_gen_pop)} / {self._pop_size}")
             if len(self._next_gen_pop) >= self._pop_size:
-                print('进了这里')
                 self.survival_set()
         except Exception as e:
             print('error at register_function_set:', e)

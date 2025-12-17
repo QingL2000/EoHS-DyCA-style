@@ -50,8 +50,8 @@ from typing import Optional, Tuple, List, Any, Set
 class CVRPSEvaluation(Evaluation):
     def __init__(self,
                  timeout_seconds=20,
-                 training_dataset='',
-                 testing_dataset='',
+                 training_datasets=None,
+                 testing_datasets=None,
                  whocall='eohs',
                  **kwargs):
 
@@ -65,25 +65,27 @@ class CVRPSEvaluation(Evaluation):
         self.whocall = whocall
         self._mode = kwargs.get('run_mode', 'Training')
 
-        #getData = GetData(self.n_instance, self.problem_size, self.capacity)
-        self._datasets = pickle.load(open(training_dataset,'rb'))
-
-        self.instance_set = {
-            info_id: info
-            for info_id, info in enumerate(self._datasets)
-        }
+        self._training_instances_number = 0
+        self.instance_set = {}
+        for training_dataset in training_datasets:
+            loaded_instances = pickle.load(open(training_dataset, 'rb'))
+            for k, v in loaded_instances.items():
+                self.instance_set[self._training_instances_number] = v
+                self._training_instances_number += 1
 
         self.instance_id_set = tuple(self.instance_set.keys())
 
-        if testing_dataset:
-            self._testing_datasets_origin = pickle.load(open(testing_dataset, 'rb'))
-            self.ins_to_be_solve_set = {
-                info_id: info
-                for info_id, info in enumerate(self._testing_datasets_origin)
-            }
-            self.to_be_solve_instance_id_set = tuple(self.ins_to_be_solve_set.keys())
+        self._testing_instances_number = 0
+        self.ins_to_be_solve_set = {}
+        for testing_dataset in testing_datasets:
+            loaded_instances = pickle.load(open(testing_dataset, 'rb'))
+            for k, v in loaded_instances.items():
+                self.ins_to_be_solve_set[self._testing_instances_number] = v
+                self._testing_instances_number += 1
 
-        self.n_instance = len(self._datasets)
+        self.to_be_solve_instance_id_set = tuple(self.ins_to_be_solve_set.keys())
+
+        self.n_instance = 100000
         self.problem_size = 0
 
         if self._mode == 'Training' and not self.instance_set:
@@ -217,7 +219,13 @@ class CVRPSEvaluation(Evaluation):
         return route
 
     def evaluate_single(self, heuristic: callable, instance_information=None):
-        instance, distance_matrix, demands, vehicle_capacity, baseline = instance_information
+        # instance, distance_matrix, demands, vehicle_capacity, baseline = instance_information
+        instance = instance_information['coordinates']
+        distance_matrix = instance_information['distances']
+        demands = instance_information['demands']
+        vehicle_capacity = instance_information['capacity']
+        baseline = instance_information['label']
+
         self.problem_size = len(demands)
         route = self.route_construct(distance_matrix, demands, vehicle_capacity, heuristic)
         LLM_dis = self.tour_cost(instance, route)

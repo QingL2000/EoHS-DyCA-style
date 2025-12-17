@@ -33,9 +33,7 @@ from ...base import Function
 import numpy as np
 
 class ProfilerBase:
-    _num_samples = 0
-    _process_start_time = datetime.now(pytz.timezone('Asia/Shanghai'))
-    _result_folder = _process_start_time.strftime('%Y%m%d_%H%M%S')
+
 
     def __init__(self,
                  log_dir: Optional[str] = None,
@@ -58,7 +56,11 @@ class ProfilerBase:
         assert log_style in ['simple', 'complex']
         self._num_objs = num_objs
 
-        self.__class__._num_samples = initial_num_samples
+        self._num_samples = 0
+        self._process_start_time = datetime.now(pytz.timezone('Asia/Shanghai'))
+        self._result_folder = self._process_start_time.strftime('%Y%m%d_%H%M%S')
+
+        # self.__class__._num_samples = initial_num_samples
         self._log_dir = log_dir
         self._log_style = log_style
         self._cur_best_function = None if self._num_objs < 2 else [None for _ in range(self._num_objs)]
@@ -78,7 +80,7 @@ class ProfilerBase:
         if create_random_path:
             self._log_dir = os.path.join(
                 log_dir,
-                self.__class__._result_folder + '_' +
+                self._result_folder + '_' +
                 self._evaluation_name + '_' +
                 self._method_name
             )
@@ -99,7 +101,7 @@ class ProfilerBase:
         if self._num_objs < 2:
             try:
                 self._register_function_lock.acquire()
-                self.__class__._num_samples += 1
+                self._num_samples += 1
                 self._record_and_print_verbose(function, resume_mode=resume_mode)
                 self._write_json(function)
             finally:
@@ -107,7 +109,7 @@ class ProfilerBase:
         else:
             try:
                 self._register_function_lock.acquire()
-                self.__class__._num_samples += 1
+                self._num_samples += 1
                 self._record_and_print_verbose(function, resume_mode=resume_mode)
                 self._write_json(function)
             finally:
@@ -173,14 +175,14 @@ class ProfilerBase:
             if type(score) is not list and score is not None and score > self._cur_best_program_score:
                 self._cur_best_function = function
                 self._cur_best_program_score = score
-                self._cur_best_program_sample_order = self.__class__._num_samples
+                self._cur_best_program_sample_order = self._num_samples
                 self._write_json(function, record_type='best')
 
             if hasattr(function, "ave_score"):
                 if function.ave_score > self._cur_best_program_score:
                     self._cur_best_function = function
                     self._cur_best_program_score = function.ave_score
-                    self._cur_best_program_sample_order = self.__class__._num_samples
+                    self._cur_best_program_sample_order = self._num_samples
                     self._write_json(function, record_type='best')
 
         else:
@@ -189,7 +191,7 @@ class ProfilerBase:
                     if score[i] > self._cur_best_program_score[i]:
                         self._cur_best_function[i] = function
                         self._cur_best_program_score[i] = score[i]
-                        self._cur_best_program_sample_order[i] = self.__class__._num_samples
+                        self._cur_best_program_sample_order[i] = self._num_samples
                         self._write_json(function, record_type='best')
 
         if not resume_mode:
@@ -203,26 +205,26 @@ class ProfilerBase:
                 print(f'Score        : {str(score)}')
                 print(f'Sample time  : {str(sample_time)}')
                 print(f'Evaluate time: {str(evaluate_time)}')
-                print(f'Sample orders: {str(self.__class__._num_samples)}')
+                print(f'Sample orders: {str(self._num_samples)}')
                 print(f'------------------------------------------------------')
                 print(f'Current best ave score: {self._cur_best_program_score}')
                 print(f'======================================================\n')
             else:
                 if score is None:
                     if self._num_objs < 2:
-                        print(f'Sample{self.__class__._num_samples}: Score=None    Cur_Best_Score={self._cur_best_program_score: .3f}')
+                        print(f'Sample{self._num_samples}: Score=None    Cur_Best_Score={self._cur_best_program_score: .3f}')
                     else:
                         print(
-                            f'Sample{self.__class__._num_samples}: Score=None    Cur_Best_Score=[{self._cur_best_program_score[0]: .3f}, {self._cur_best_program_score[1]: .3f}]')
+                            f'Sample{self._num_samples}: Score=None    Cur_Best_Score=[{self._cur_best_program_score[0]: .3f}, {self._cur_best_program_score[1]: .3f}]')
                 else:
                     if self._num_objs < 2:
                         if type(score) is list:
                             print(
-                                f'Sample{self.__class__._num_samples}: Average Score={np.mean(score)}  ')
+                                f'Sample{self._num_samples}: Average Score={np.mean(score)}  ')
                         else:
-                            print(f'Sample{self.__class__._num_samples}: Score={score: .3f}     Cur_Best_Score={self._cur_best_program_score: .3f}')
+                            print(f'Sample{self._num_samples}: Score={score: .3f}     Cur_Best_Score={self._cur_best_program_score: .3f}')
                     else: # TODO: MEoH: only support 2 objs
-                        print(f'Sample{self.__class__._num_samples}: Score=[{score[0]: .3f}, {score[1]: .3f}]     Cur_Best_Score=[{self._cur_best_program_score[0]: .3f}, {self._cur_best_program_score[1]: .3f}]')
+                        print(f'Sample{self._num_samples}: Score=[{score[0]: .3f}, {score[1]: .3f}]     Cur_Best_Score=[{self._cur_best_program_score[0]: .3f}, {self._cur_best_program_score[1]: .3f}]')
 
 
         # update statistics about function

@@ -49,8 +49,8 @@ class TSPSEvaluation(Evaluation):
 
     def __init__(self,
                  timeout_seconds=30,
-                 training_dataset_path_list='',
-                 testing_dataset='',
+                 training_dataset_path_list=None,
+                 testing_dataset=None,
                  whocall='eohs',
                  **kwargs):
 
@@ -78,8 +78,8 @@ class TSPSEvaluation(Evaluation):
 
         self._datasets = []
         for dataset in training_dataset_path_list:
-            dataset = pickle.load(open(dataset, 'rb'))
-            self._datasets.extend(dataset)
+            dataset_loaded = pickle.load(open(dataset, 'rb'))
+            self._datasets.extend(dataset_loaded)
             print(f"load dataset from {dataset}")
 
         self.instance_set = {
@@ -89,13 +89,31 @@ class TSPSEvaluation(Evaluation):
 
         self.instance_id_set = tuple(self.instance_set.keys())
 
-        if testing_dataset:
+        if isinstance(testing_dataset, str):
             self._testing_datasets_origin = pickle.load(open(testing_dataset, 'rb'))
             self.ins_to_be_solve_set = {
                 info_id: info
                 for info_id, info in enumerate(self._testing_datasets_origin)
             }
             self.to_be_solve_instance_id_set = tuple(self.ins_to_be_solve_set.keys())
+        elif isinstance(testing_dataset, list):
+            self._testing_datasets_origin = []
+            for dataset in testing_dataset:
+                dataset_loaded = pickle.load(open(dataset, 'rb'))
+                self._testing_datasets_origin.extend(dataset_loaded)
+                print(f"load testing dataset from {dataset}")
+
+            self.ins_to_be_solve_set = {
+                info_id: info
+                for info_id, info in enumerate(self._testing_datasets_origin)
+            }
+            self.to_be_solve_instance_id_set = tuple(self.ins_to_be_solve_set.keys())
+
+        elif testing_dataset is None:
+            pass
+
+        else:
+            raise TypeError("testing_dataset must be a str or a list of str")
 
         print(f"{len(self._datasets)} instances loaded")
 
@@ -138,7 +156,9 @@ class TSPSEvaluation(Evaluation):
         return neighborhood_matrix
 
     def evaluate_single(self, eva: callable, instance_information=None):
-        instance, distance_matrix, baseline = instance_information
+        instance = instance_information['coords']
+        distance_matrix = instance_information['distances']
+        baseline = instance_information['label']
         problem_size = len(instance)
 
         # get neighborhood matrix

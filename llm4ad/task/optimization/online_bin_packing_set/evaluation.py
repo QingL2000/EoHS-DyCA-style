@@ -18,10 +18,10 @@ __all__ = ['OBPSEvaluation']
 class OBPSEvaluation(Evaluation):
     """Evaluator for online bin packing problem."""
 
-    def __init__(self, timeout_seconds=30,
-                 n_instances=32,
-                 training_dataset='',
-                 testing_dataset='',
+    def __init__(self, timeout_seconds=60,
+                 n_instances=10000,
+                 training_datasets=None,
+                 testing_datasets=None,
                  whocall='eohs',
                  **kwargs):
         """
@@ -45,18 +45,26 @@ class OBPSEvaluation(Evaluation):
         self.whocall = whocall
         self._mode = kwargs.get('run_mode', 'Training')
 
-        self._training_datasets_origin = pkl.load(open(training_dataset, 'rb'))
-        self.instance_set = {
-            int(re.findall(r"\d+", k)[-1]): v
-            for k, v in self._training_datasets_origin.items()
-        }
+        self._training_instances_number = 0
+        self.instance_set = {}
 
-        if testing_dataset:
-            self._testing_datasets_origin = pkl.load(open(testing_dataset, 'rb'))
-            self.ins_to_be_solve_set = {
-                int(re.findall(r"\d+", k)[-1]): v
-                for k, v in self._testing_datasets_origin.items()
-            }
+        for training_dataset in training_datasets:
+            loaded_instances = pkl.load(open(training_dataset, 'rb'))
+            for k, v in loaded_instances.items():
+                self.instance_set[self._training_instances_number] = v
+                self._training_instances_number += 1
+
+        self.instance_id_set = tuple(self.instance_set.keys())
+
+        self._testing_instances_number = 0
+        self.ins_to_be_solve_set = {}
+        for testing_dataset in testing_datasets:
+            loaded_instances = pkl.load(open(testing_dataset, 'rb'))
+            for k, v in loaded_instances.items():
+                self.ins_to_be_solve_set[self._testing_instances_number] = v
+                self._testing_instances_number += 1
+
+        self.to_be_solve_instance_id_set = tuple(self.ins_to_be_solve_set.keys())
 
         if self._mode == 'Training' and not self.instance_set:
             # 使用更标准的 Python 异常处理

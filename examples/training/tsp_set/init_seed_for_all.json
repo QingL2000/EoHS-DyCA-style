@@ -1,0 +1,38 @@
+[
+    {
+        "algorithm": "My algorithm employs a probabilistic selection strategy based on both the distance to each unvisited node and the degree of connectivity (the number of direct connections or edges) of those nodes, promoting visits to more connected nodes while still considering distance.",
+        "function": "def select_next_node(current_node: int, destination_node: int, unvisited_nodes: np.ndarray, distance_matrix: np.ndarray) -> int:\n    current_distances = distance_matrix[current_node, unvisited_nodes]\n\n    # Calculate the connectivity score for each unvisited node\n    connectivity_scores = np.sum(distance_matrix[unvisited_nodes], axis=1)\n\n    # Combine distances and connectivity scores with a weighting factor\n    # The weighting factor can be adjusted as needed; here we assume equal weight\n    combined_scores = current_distances + (1 / (connectivity_scores + 1e-5))  # Adding a small value to avoid division by zero\n\n    # Select the next node with the lowest combined score\n    next_node_index = np.argmin(combined_scores)\n    return unvisited_nodes[next_node_index]\n\n",
+        "score": -0.2076372886598075,
+        "operator": "load"
+    },
+    {
+        "algorithm": "My algorithm utilizes a weighted selection strategy that takes into account the nearest unvisited node as well as the overall average distance of unvisited nodes to the current node, aiming to balance immediate proximity with future route efficiency.",
+        "function": "def select_next_node(current_node: int, destination_node: int, unvisited_nodes: np.ndarray, distance_matrix: np.ndarray) -> int:\n    distances = distance_matrix[current_node, unvisited_nodes]\n    \n    # Calculate the average distance to the remaining unvisited nodes\n    average_distance = np.mean(distances)\n    \n    # Calculate scores for each unvisited node\n    # Score = distance to current node - (average distance / distance to current node + 1)\n    scores = distances - (average_distance / (distances + 1))\n\n    # Select the node with the minimum score, which balances distance and route efficiency\n    next_node_index = np.argmin(scores)\n    \n    return unvisited_nodes[next_node_index]\n\n",
+        "score": -0.21974446859140934,
+        "operator": "load"
+    },
+    {
+        "algorithm": "{A novel algorithm that selects the next node by calculating a weighted score based on both the distance to the unvisited nodes and the average distance from the unvisited nodes to the final destination, then choosing the node with the minimum weighted score.}",
+        "function": "def select_next_node(current_node: int, destination_node: int, unvisited_nodes: np.ndarray, distance_matrix: np.ndarray) -> int:\n    min_score = float('inf')\n    next_node = None\n\n    for node in unvisited_nodes:\n        distance_to_node = distance_matrix[current_node][node]\n        distance_to_destination = distance_matrix[node][destination_node]\n        weighted_score = distance_to_node + 0.5 * distance_to_destination  # Weighting the distance to destination\n        \n        if weighted_score < min_score:\n            min_score = weighted_score\n            next_node = node\n\n    return next_node\n\n",
+        "score": -0.2986890176756226,
+        "operator": "init"
+    },
+    {
+        "algorithm": "{The new algorithm selects the next node by evaluating each unvisited node based on the distance to the nearest unvisited node and adding a penalization factor for nodes that are further away from the overall path's average distance, thereby favoring a more cohesive routing strategy.}",
+        "function": "def select_next_node(current_node: int, destination_node: int, unvisited_nodes: np.ndarray, distance_matrix: np.ndarray) -> int:\n    average_distance = np.mean([distance_matrix[node][destination_node] for node in unvisited_nodes])\n    min_score = float('inf')\n    next_node = None\n\n    for node in unvisited_nodes:\n        distance_to_node = distance_matrix[current_node][node]\n        penalization = max(0, distance_matrix[node][destination_node] - average_distance)  # Penalize nodes farther than average distance\n        weighted_score = distance_to_node + penalization\n        \n        if weighted_score < min_score:\n            min_score = weighted_score\n            next_node = node\n\n    return next_node\n\n",
+        "score": -0.30677934423848907,
+        "operator": "e2"
+    },
+    {
+        "algorithm": "{My new algorithm utilizes a greedy approach by first calculating a heuristic score for each unvisited node based on the distance to the destination and the distance from the current node, and selecting the node with the highest score defined by the formula: score = (1/(distance to destination)) + (1/(distance from current)); this encourages selection of nodes that are closer to the destination while still being reachable from the current node.}",
+        "function": "def select_next_node(current_node: int, destination_node: int, unvisited_nodes: np.ndarray, distance_matrix: np.ndarray) -> int:\n    max_score = -np.inf\n    next_node = unvisited_nodes[0]  # Initialize with the first unvisited node\n    \n    for node in unvisited_nodes:\n        distance_to_destination = distance_matrix[node][destination_node]\n        distance_from_current = distance_matrix[current_node][node]\n        \n        if distance_from_current > 0:  # Prevent division by zero\n            score = (1 / distance_to_destination) + (1 / distance_from_current)\n            if score > max_score:\n                max_score = score\n                next_node = node\n    \n    return next_node\n\n",
+        "score": -0.3318046562670843,
+        "operator": "init"
+    },
+    {
+        "algorithm": "{A novel algorithm that selects the next node by calculating the average distance from the current node to all unvisited nodes and then chooses the one that minimizes the weighted average of distance to the unvisited nodes while considering the distance to the destination node.}",
+        "function": "def select_next_node(current_node: int, destination_node: int, unvisited_nodes: np.ndarray, distance_matrix: np.ndarray) -> int:\n    best_node = unvisited_nodes[0]\n    best_weighted_distance = float('inf')\n    \n    for node in unvisited_nodes:\n        # Calculate distance from current to node and from node to destination\n        distance_current_to_node = distance_matrix[current_node][node]\n        distance_node_to_destination = distance_matrix[node][destination_node]\n        \n        # Calculate weighted average distance\n        weighted_average_distance = (distance_current_to_node + distance_node_to_destination) / 2\n        \n        # Select the node with the minimum weighted average distance\n        if weighted_average_distance < best_weighted_distance:\n            best_weighted_distance = weighted_average_distance\n            best_node = node\n\n    return best_node\n\n",
+        "score": -0.3761588647985116,
+        "operator": "init"
+    }
+]
