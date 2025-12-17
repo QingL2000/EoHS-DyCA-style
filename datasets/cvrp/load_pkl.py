@@ -1,7 +1,7 @@
 import pickle
 
 training_dataset_path_list = ['data_cvrp_10_150_256_withbaseline.pkl',
-                              'baseline_results_pyvrp.pkl'
+                              'cvrp_clustered_cap30-60_n30-60_num20_train.pkl',
                               ]
 
 loaded_datasets = []
